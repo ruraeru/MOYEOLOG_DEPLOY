@@ -144,7 +144,7 @@ services:
 
   # 3003 포트의 진입점. /api, /uploads 는 백엔드로, 나머지는 프론트로 보낸다.
   nginx:
-    image: nginx:1.25-alpine
+    image: nginx:1.28-alpine
     container_name: moyeolog-nginx
     restart: unless-stopped
     # 외부 Caddy(172.30.1.10)가 다른 호스트라 LAN 에 열어야 한다.
