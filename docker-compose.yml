@@ -147,7 +147,7 @@ services:
     image: nginx:1.28-alpine
     container_name: moyeolog-nginx
     restart: unless-stopped
-    # 외부 Caddy(172.30.1.10)가 다른 호스트라 LAN 에 열어야 한다.
+    # 외부 Caddy(10.10.10.10)가 다른 호스트라 가상망에 열어야 한다.
     # 특정 인터페이스로만 열려면 .env 에 FRONTEND_BIND=<이 서버 LAN IP>.
     ports:
       - "${FRONTEND_BIND:-0.0.0.0}:${FRONTEND_PORT:-3003}:80"
