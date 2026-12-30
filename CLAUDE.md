@@ -9,7 +9,7 @@
 ## 구조
 
 ```
-외부 Caddy(TLS, 172.30.1.10) ─ moyeolog.ruraeru.xyz ─▶ 이 서버 :3003 ─▶ nginx ─┬─ /api, /uploads ─▶ app:8080 (Spring Boot)
+외부 Caddy(TLS, 10.10.10.10) ─ moyeolog.ruraeru.xyz ─▶ 이 서버 :3003 ─▶ nginx ─┬─ /api, /uploads ─▶ app:8080 (Spring Boot)
                                                                               └─ /api/auth, /api/search-image, /api/proxy-image, 그 외 ─▶ frontend:3000 (Next.js)
                                                         127.0.0.1:8083 ─▶ app:8080 (서버 안에서만 백엔드 직접 접근)
 ```
@@ -46,7 +46,7 @@ docker compose up -d --build
 - **스키마**: `ddl-auto=update`. Hibernate 는 기존 컬럼 타입을 바꾸지 않으므로 타입 변경은 직접 `ALTER TABLE` 해야 한다.
 - **nginx `add_header`**: location 안에 `add_header` 가 하나라도 있으면 server 레벨 헤더가 전부 빠진다. 그런 location 에는 `include /etc/nginx/snippets/security-headers.conf;` 를 넣는다.
 - **nginx snippets**: `proxy.conf`(공통 프록시 헤더 + 백엔드·프론트가 보내는 보안 헤더 숨김 → 중복 없이 nginx 것 하나만), `json-errors.conf`(nginx 가 만드는 413·429 를 JSON 으로). 본문 한도는 10m(백엔드와 같음) — 넘으면 바로 JSON 413. `/_next/image` 에도 별도 rate limit.
-- **신뢰 프록시**: `set_real_ip_from 172.30.1.10` (Caddy) 하나만 신뢰한다. Caddy 주소가 바뀌면 nginx 접속 로그의 `peer=` 값을 보고 고친다. 범위를 넓히면 `X-Forwarded-For` 조작으로 rate limit 이 우회된다.
+- **신뢰 프록시**: `set_real_ip_from 10.10.10.10` (Caddy) 하나만 신뢰한다. Caddy 주소가 바뀌면 nginx 접속 로그의 `peer=` 값을 보고 고친다. 범위를 넓히면 `X-Forwarded-For` 조작으로 rate limit 이 우회된다.
 - **CSP**: `nginx/conf.d/default.conf` 에 있다. Kakao 지도 SDK 는 `*.kakaocdn.net` 에서 스크립트를 받는다. 외부 리소스를 추가하면 CSP 도 고친다.
 - **업로드**: 백엔드가 파일 내용(매직 바이트)으로 JPEG/PNG/GIF/WEBP 만 받고 확장자는 서버가 정한다. nginx 는 `/uploads/` 에서 이미지 확장자만 이미지로 내려주고 나머지는 다운로드로 처리한다. 업로드 볼륨은 uid 1001 소유여야 한다 (백엔드가 non-root 로 실행).
 - **알림·메시지**: 백엔드 `notification/`, `message/` 패키지. 다른 서비스는 `event/NotificationEvent` 를 발행만 하고, 리스너가 커밋 뒤 받는 사람 설정을 확인해 저장한다. 메시지는 친구끼리 1:1, 프론트는 5초(대화)·30초(배지) 폴링.
@@ -298,7 +298,7 @@ FE PR #6 (`design/unslop-2`)으로 바꿨다. 2026-11-24 운영에 배포했다.
 - 고치지 않은 것: customId 변경 기능, robots.txt·sitemap(OG 태그는 2026-11-25 에 넣었다), 앱 전체 영어 번역('언어 및 지역'은 12/24시간 표시만), CSP 의 `'unsafe-eval'`(Kakao 지도 SDK 가 필요한지 확인 못 함).
 - 알고 있는 한계: 친구 삭제와 메모 공유가 동시에 오면, 또는 같은 초대를 동시에 두 번 보내면 409(다시 시도하면 됨). `/memo` 는 모임마다 요청을 하나씩 보내 모임이 아주 많으면 rate limit 에 가깝다. 폴링 주기 메시지 5초·토픽 10초·모임 화면 15초·배지 30초. 댓글 멘션을 고른 뒤 입력창으로 포커스가 돌아가지 않는다.
 - 외부 노출 확인(2026-11-24): 외부에서 공인 IP `183.109.112.88` 의 3003·8083 으로 직접 연결하면 거부된다(공유기가 넘기지 않음). 같은 곳에서 도메인은 200. nginx 로그 32시간치의 `peer=` 도 Caddy(172.30.1.10)와 서버 안 요청뿐이었다. 공유기 포트 포워딩을 바꾸면 다시 확인한다.
-- 알고 있는 노출: 3003 은 `0.0.0.0` 에 열려 있어 LAN·tailscale 기기에서는 Caddy 를 거치지 않고 nginx 에 닿는다(외부 아님). 더 막으려면 방화벽으로 3003 을 172.30.1.10 에서만 받는다.
+- 알고 있는 노출: 3003 은 `0.0.0.0` 에 열려 있어 가상망(10.10.10.0/24)·tailscale 기기에서는 Caddy 를 거치지 않고 nginx 에 닿는다(외부 아님). 더 막으려면 방화벽으로 3003 을 10.10.10.10 에서만 받는다.
 - 대화에 평문으로 올라온 키(Gemini, Kakao Client Secret, Kakao 어드민 키)는 재발급 권장.
 
 ## 시연 영상 (2차 완성, 2026-11-12)
